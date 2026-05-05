@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mlx-gamma"
-version = "0.1.0"
+version = "0.1.1"
 description = "GPU-accelerated gamma and lgamma functions for Apple MLX"
 readme = "README.md"
 license = "MIT"
