@@ -62,12 +62,21 @@ beta(mx.array([2.0, 3.0]), mx.array([3.0, 4.0]))  # Beta function
 python benchmark.py
 ```
 
-Compares against `scipy.special.gammaln` on CPU. Typical results on M1 Max
-for 1M elements:
+Measured on Apple M1 Max, MLX 0.31.1, SciPy 1.16.2, float32, 50 timed
+runs per cell with median wall-clock time (warmup excluded). GPU dispatch
+overhead dominates small arrays; the crossover where mlx-gamma starts
+beating scipy is around N = 50k--100k.
 
-| Function | scipy (CPU) | mlx-gamma (GPU) | Speedup |
-|----------|------------|-----------------|---------|
-| lgamma   | ~12 ms     | ~0.8 ms         | ~15x    |
+|         N | lgamma | gamma  | digamma |
+|----------:|-------:|-------:|--------:|
+|     1,000 |  0.02x |  0.03x |   0.02x |
+|    10,000 |  0.21x |  0.50x |   0.22x |
+|   100,000 |  2.33x |  3.59x |   1.66x |
+| 1,000,000 |  6.41x | 10.37x |   3.67x |
+
+Numbers are `scipy_time / mlx_time` (>1 means mlx-gamma is faster).
+Full timings, beta-function results, accuracy table, and methodology in
+[benchmark_results.md](benchmark_results.md).
 
 ## Running tests
 

@@ -38,8 +38,26 @@ def _bench(label: str, fn, *args, warmup: int = 5, repeats: int = 50):
     return med
 
 
+def _accuracy(name, ours_np, ref_np, ref_threshold=1e-3):
+    """Report max abs / max rel (where |ref| > threshold) errors."""
+    abserr = np.abs(ours_np - ref_np)
+    mask = np.abs(ref_np) > ref_threshold
+    if mask.any():
+        relerr = np.abs((ours_np[mask] - ref_np[mask]) / ref_np[mask])
+        max_rel = relerr.max()
+        med_rel = np.median(relerr)
+    else:
+        max_rel = float("nan")
+        med_rel = float("nan")
+    print(
+        f"  {name:30s}  max abs {abserr.max():.2e}  "
+        f"max rel {max_rel:.2e}  median rel {med_rel:.2e}"
+    )
+
+
 def main():
     sizes = [1_000, 10_000, 100_000, 1_000_000]
+    np.random.seed(0)
 
     for n in sizes:
         print(f"\n{'='*60}")
@@ -52,18 +70,17 @@ def main():
         # --- lgamma ---
         t_scipy = _bench("scipy  gammaln (CPU)", sp.gammaln, x_np)
         t_mlx = _bench("mlx    lgamma  (GPU)", lgamma, x_mx)
-        print(f"  {'speedup':30s}  {t_scipy / t_mlx:.1f}x")
+        print(f"  {'speedup lgamma':30s}  {t_scipy / t_mlx:.2f}x")
+
+        # --- gamma ---
+        t_scipy_g = _bench("scipy  gamma   (CPU)", sp.gamma, x_np)
+        t_mlx_g = _bench("mlx    gamma   (GPU)", gamma, x_mx)
+        print(f"  {'speedup gamma':30s}  {t_scipy_g / t_mlx_g:.2f}x")
 
         # --- digamma ---
         t_scipy_psi = _bench("scipy  digamma (CPU)", sp.digamma, x_np)
         t_mlx_psi = _bench("mlx    digamma (GPU)", digamma, x_mx)
-        print(f"  {'speedup':30s}  {t_scipy_psi / t_mlx_psi:.1f}x")
-
-        # --- accuracy check ---
-        ref = sp.gammaln(x_np)
-        ours = np.array(lgamma(x_mx).tolist())
-        max_relerr = np.max(np.abs((ours - ref) / (np.abs(ref) + 1e-30)))
-        print(f"  {'lgamma max |rel err|':30s}  {max_relerr:.2e}")
+        print(f"  {'speedup digamma':30s}  {t_scipy_psi / t_mlx_psi:.2f}x")
 
     # --- beta ---
     print(f"\n{'='*60}")
@@ -73,8 +90,25 @@ def main():
     b_np = np.random.uniform(0.1, 10.0, size=100_000).astype(np.float32)
     a_mx = mx.array(a_np.tolist())
     b_mx = mx.array(b_np.tolist())
-    _bench("scipy  beta     (CPU)", sp.beta, a_np, b_np)
-    _bench("mlx    beta     (GPU)", beta, a_mx, b_mx)
+    t_scipy_b = _bench("scipy  beta     (CPU)", sp.beta, a_np, b_np)
+    t_mlx_b = _bench("mlx    beta     (GPU)", beta, a_mx, b_mx)
+    print(f"  {'speedup beta':30s}  {t_scipy_b / t_mlx_b:.2f}x")
+
+    # --- accuracy (sweeps on x in [0.1, 100]) ---
+    print(f"\n{'='*60}")
+    print(f"  Accuracy on x in [0.1, 100], N = 10,000")
+    print(f"{'='*60}")
+    x_np = np.linspace(0.1, 100.0, 10_000).astype(np.float32)
+    x_mx = mx.array(x_np.tolist())
+
+    _accuracy("lgamma",  np.array(lgamma(x_mx).tolist()),  sp.gammaln(x_np))
+    _accuracy("digamma", np.array(digamma(x_mx).tolist()), sp.digamma(x_np).astype(np.float32))
+
+    # gamma overflows float32 above ~35; restrict range
+    print(f"\n  Accuracy for gamma on x in [0.1, 30], N = 10,000")
+    x_np_g = np.linspace(0.1, 30.0, 10_000).astype(np.float32)
+    x_mx_g = mx.array(x_np_g.tolist())
+    _accuracy("gamma",   np.array(gamma(x_mx_g).tolist()), sp.gamma(x_np_g).astype(np.float32))
 
 
 if __name__ == "__main__":
